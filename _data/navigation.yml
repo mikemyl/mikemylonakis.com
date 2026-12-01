@@ -27,6 +27,8 @@ tools:
         url: /tools/jwt
       - title: "Major scale patterns"
         url: /tools/major-scale-patterns
+      - title: "Guitar practice session"
+        url: /tools/guitar-practice
 
 reads:
   - title: Reads
