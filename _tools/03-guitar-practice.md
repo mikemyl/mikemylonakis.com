@@ -39,6 +39,22 @@ last_modified_at: 2026-11-23T14:00:00+02:00
   .prs .frets small { font-size: 0.65rem; font-weight: 600; color: var(--muted); }
   .prs .triads { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); gap: 0.4rem; }
   .prs .triads span { display: flex; flex-direction: column; background: var(--soft); border-radius: 6px; padding: 0.35rem 0.6rem; font-variant-numeric: tabular-nums; }
+  .prs .board { background: var(--soft); border-radius: 10px; padding: 0.5rem; overflow-x: auto; }
+  .prs .board svg { display: block; width: 100%; min-width: 20rem; height: auto; }
+  .prs .board text { text-anchor: middle; dominant-baseline: central; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .prs .wire { stroke: #a3aea7; }
+  .prs .str { stroke: #6f7c74; }
+  .prs .sname { fill: var(--muted); font-size: 13px; font-weight: 600; }
+  .prs .fnum { fill: var(--muted); font-size: 12px; }
+  .prs .dot circle { fill: var(--ink); stroke: var(--ink); stroke-width: 2; }
+  .prs .dot text { fill: #ffffff; font-size: 15px; font-weight: 700; }
+  .prs .dot.tap { cursor: pointer; }
+  .prs .dot.hit circle { fill: var(--na); stroke: var(--na); }
+  .prs .dot.miss circle { fill: var(--root); stroke: var(--root); }
+  .prs .dot.ask circle { fill: #ffffff; stroke: var(--root); stroke-width: 4; }
+  .prs .dot.ask text { fill: var(--root); }
+  .prs .btn:disabled { opacity: 0.4; cursor: default; }
+  .prs .btn.on:disabled { opacity: 1; }
   .prs .field { display: flex; flex-direction: column; margin: 0; }
   .prs .step { display: flex; flex-direction: column; gap: 0.5rem; padding-left: 0.9rem; border-left: 2px solid var(--line); }
   .prs textarea { resize: vertical; font-variant-numeric: tabular-nums; line-height: 1.5; }
@@ -74,6 +90,6 @@ last_modified_at: 2026-11-23T14:00:00+02:00
   </section>
 </div>
 
-<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/scale-patterns.js"></script>
-<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/practice.js"></script>
-<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/practice-page.js"></script>
+<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/scale-patterns.js?v={{ site.time | date: '%s' }}"></script>
+<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/practice.js?v={{ site.time | date: '%s' }}"></script>
+<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/practice-page.js?v={{ site.time | date: '%s' }}"></script>

@@ -191,5 +191,5 @@ last_modified_at: 2026-11-20T12:00:00+02:00
   </section>
 </div>
 
-<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/scale-patterns.js"></script>
-<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/scale-patterns-page.js"></script>
+<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/scale-patterns.js?v={{ site.time | date: '%s' }}"></script>
+<script type="text/javascript" src="{{site.baseurl}}/assets/js/mike/scale-patterns-page.js?v={{ site.time | date: '%s' }}"></script>

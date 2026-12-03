@@ -50,9 +50,32 @@ const Practice = (() => {
     return { sub: level.sub + 1, bpm: FIRST_BPM };
   };
 
-  const plan = (minutes) => (minutes >= 20
-    ? [{ id: 'key', minutes: 2 }, { id: 'chain', minutes: 8 }, { id: 'improvise', minutes: 5 }, { id: 'song', minutes: 5 }]
-    : [{ id: 'chain', minutes: 3 }, { id: 'improvise', minutes: 2 }]);
+  const plan = (minutes) => {
+    if (minutes >= 20) {
+      return [{ id: 'key', minutes: 2 }, { id: 'quiz', minutes: 3 }, { id: 'chain', minutes: 6 },
+        { id: 'improvise', minutes: 5 }, { id: 'song', minutes: 4 }];
+    }
+    if (minutes >= 5) return [{ id: 'chain', minutes: 3 }, { id: 'improvise', minutes: 2 }];
+    return [{ id: 'quiz', minutes }];
+  };
+
+  // The pattern for the degree quiz: one pattern each day, 1 to 7.
+  const patternOfDay = (day) => (((day % 7) + 7) % 7) + 1;
+
+  // The next question of the degree quiz. `notes` are the notes of the pattern, in order, each with a degree.
+  // "find": find each note of one degree. "name": name the degree of one note. The two modes alternate.
+  // `last` has the mode and the subject of the questions before. `pick(n)` gives a whole number from 0 to n - 1.
+  const quizQuestion = (notes, last, pick) => {
+    if (last.mode !== 'find') {
+      let degree = pick(7) + 1;
+      if (degree === last.find) degree = (degree % 7) + 1;
+      const targets = notes.map((note, i) => (note.degree === degree ? i : -1)).filter((i) => i >= 0);
+      return { mode: 'find', degree, targets };
+    }
+    let index = pick(notes.length);
+    if (index === last.name) index = (index + 1) % notes.length;
+    return { mode: 'name', degree: notes[index].degree, index, targets: [index] };
+  };
 
   // Consecutive days with a session. A day without a session breaks the streak; today can still be open.
   const streak = (days, today) => {
@@ -68,5 +91,5 @@ const Practice = (() => {
     return 440 * 2 ** ((midi - 69) / 12);
   };
 
-  return { CYCLE, SUBS, FIRST_BPM, pitchClass, scale, chords, triads, dayNumber, keyOfDay, limitOfDay, nextLevel, plan, streak, droneHz };
+  return { CYCLE, SUBS, FIRST_BPM, pitchClass, scale, chords, triads, dayNumber, keyOfDay, limitOfDay, nextLevel, plan, patternOfDay, quizQuestion, streak, droneHz };
 })();

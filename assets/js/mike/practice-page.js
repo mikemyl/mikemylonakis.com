@@ -1,6 +1,6 @@
 (() => {
   const $ = (id) => document.getElementById(id);
-  const TITLES = { key: 'Key of the day', chain: 'Chain the patterns', improvise: 'Improvise', song: 'Song' };
+  const TITLES = { key: 'Key of the day', quiz: 'Degree quiz', chain: 'Chain the patterns', improvise: 'Improvise', song: 'Song' };
 
   const store = { level: { sub: 0, bpm: Practice.FIRST_BPM }, log: [], song: '', melody: '', lick: '', subClicks: false, drone: 'chord' };
   try { Object.assign(store, JSON.parse(localStorage.getItem('practice') || '{}')); } catch (e) { /* no storage */ }
@@ -79,6 +79,56 @@
   };
   const silence = () => { metroStop(); droneStop(); };
 
+  // ---- degree quiz ----
+  const STRINGS = ['E', 'A', 'D', 'G', 'B', 'e'];
+  const pick = (n) => Math.floor(Math.random() * n);
+  const ask = (quiz) => {
+    quiz.q = Practice.quizQuestion(quiz.notes, quiz.last, pick);
+    quiz.last = { ...quiz.last, mode: quiz.q.mode, [quiz.q.mode]: quiz.q.mode === 'find' ? quiz.q.degree : quiz.q.index };
+    quiz.found = []; quiz.wrong = []; quiz.missed = false; quiz.done = false;
+  };
+  const newQuiz = () => {
+    const n = Practice.patternOfDay(today());
+    const quiz = { n, notes: Patterns.layout(Practice.pitchClass(key()), n, 'position'), right: 0, total: 0, last: {} };
+    ask(quiz);
+    return quiz;
+  };
+  const inQuiz = (quiz) => session && session.quiz === quiz && session.blocks[session.i].id === 'quiz';
+  // The question is complete: count it, show the answer for a moment, then ask the next one.
+  const settle = (quiz) => {
+    quiz.total++;
+    if (!quiz.missed) quiz.right++;
+    quiz.done = true;
+    setTimeout(() => { if (inQuiz(quiz) && quiz.done) { ask(quiz); render(); } }, quiz.missed ? 1400 : 600);
+  };
+  const quizBoard = (quiz) => {
+    const CW = 54, SG = 36, X0 = 30, Y0 = 26;
+    const frets = quiz.notes.map((x) => x.fret), lo = Math.max(0, Math.min(...frets) - 1), hi = Math.max(...frets) + 1;
+    const cols = hi - lo + 1, W = X0 + cols * CW + 8, H = Y0 + 5 * SG + 44;
+    const cx = (fret) => X0 + (fret - lo + 0.5) * CW, cy = (string) => Y0 + (5 - string) * SG;
+    const q = quiz.q;
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Fretboard, pattern ${quiz.n} in ${key()} major">`;
+    for (let c = 0; c <= cols; c++) {
+      s += `<line class="wire" x1="${X0 + c * CW}" x2="${X0 + c * CW}" y1="${Y0}" y2="${Y0 + 5 * SG}" stroke-width="${lo === 0 && c === 1 ? 5 : 2}"/>`;
+    }
+    for (let st = 0; st < 6; st++) {
+      s += `<line class="str" x1="${X0}" x2="${W - 8}" y1="${cy(st)}" y2="${cy(st)}" stroke-width="${2.6 - st * 0.32}"/>`;
+      s += `<text class="sname" x="13" y="${cy(st)}">${STRINGS[st]}</text>`;
+    }
+    for (let f = lo; f <= hi; f++) s += `<text class="fnum" x="${cx(f)}" y="${Y0 + 5 * SG + 28}">${f}</text>`;
+    quiz.notes.forEach((note, i) => {
+      const target = q.targets.includes(i);
+      let cls = '', text = '';
+      if (quiz.wrong.includes(i)) { cls = 'miss'; text = note.degree; }
+      else if (target && (quiz.done || quiz.found.includes(i))) { cls = 'hit'; text = note.degree; }
+      else if (target && q.mode === 'name') { cls = 'ask'; text = '?'; }
+      const tap = q.mode === 'find' && !cls && !quiz.done;
+      s += `<g class="dot ${cls}${tap ? ' tap' : ''}"${tap ? ` data-act="dot" data-i="${i}" role="button" tabindex="0" aria-label="${STRINGS[note.string]} string, fret ${note.fret}"` : ''}>`
+        + `<circle cx="${cx(note.fret)}" cy="${cy(note.string)}" r="14"/><text x="${cx(note.fret)}" y="${cy(note.string)}">${text}</text></g>`;
+    });
+    return s + '</svg>';
+  };
+
   // ---- session ----
   let session = null;   // { blocks, i, left (ms), deadline (ms or null when paused), minutes }
   let ticker = null, lock = null;
@@ -100,7 +150,11 @@
     silence();
     clearInterval(ticker);
     if (lock) { lock.release(); lock = null; }
-    if (done) { store.log.push({ day: today(), minutes: session.minutes }); save(); }
+    if (done) {
+      const entry = { day: today(), minutes: session.minutes };
+      if (session.quiz && session.quiz.total) entry.quiz = [session.quiz.right, session.quiz.total];
+      store.log.push(entry); save();
+    }
     session = null;
     render(done ? 'Session done.' : '');
   };
@@ -111,6 +165,7 @@
     if (session.i > 0) chime();
     session.left = session.blocks[session.i].minutes * 60000;
     session.deadline = Date.now() + session.left;
+    if (session.blocks[session.i].id === 'quiz') session.quiz = newQuiz();
     render();
   };
   const tick = () => {
@@ -133,6 +188,21 @@
         <div class="triads">${Practice.chords(key()).map((name, i) => `<span><b>${name}</b>${Practice.triads(key())[i].join(' ')}</span>`).join('')}</div>
         <p class="note">Each chord is a scale note, plus each second note above it: 1 3 5, 2 4 6, 3 5 7, and so on.</p>
       </div>`,
+    quiz: () => {
+      const quiz = session.quiz, q = quiz.q;
+      const prompt = q.mode === 'find'
+        ? `Tap each <b>${q.degree}</b>. There are ${q.targets.length}.`
+        : 'Which degree is the marked note?';
+      const answers = q.mode === 'name'
+        ? `<div class="row">${[1, 2, 3, 4, 5, 6, 7].map((d) => `<button type="button" class="btn${quiz.done && d === q.degree ? ' on' : ''}" data-act="degree" data-value="${d}"${quiz.wrong.includes(-d) || quiz.done ? ' disabled' : ''}>${d}</button>`).join('')}</div>`
+        : '';
+      return `
+      <p>Position pattern <b>${quiz.n}</b> in <b>${key()} major</b>. The dots have no numbers. Do not count from the first note: go from the nearest 1.</p>
+      <p class="big" role="status">${prompt}</p>
+      <div class="board">${quizBoard(quiz)}</div>
+      ${answers}
+      <p class="note">Correct at the first attempt: <b>${quiz.right} of ${quiz.total}</b>. A wrong tap shows the degree of that note in red.</p>`;
+    },
     chain: () => {
       const pc = Practice.pitchClass(key());
       const frets = [1, 2, 3, 4, 5, 6, 7].map((n) => `<span><small>${n}</small>${Patterns.startFret(pc, n)}</span>`).join('');
@@ -203,7 +273,8 @@
 
   const renderIdle = (message) => {
     const day = today();
-    const days = store.log.map((x) => x.day);
+    const days = store.log.filter((x) => x.minutes >= 5).map((x) => x.day);
+    const scores = store.log.filter((x) => x.quiz).slice(-6).map((x) => `${x.quiz[0]}/${x.quiz[1]}`);
     const run = Practice.streak(days, day);
     const dots = Array.from({ length: 14 }, (_, i) => day - 13 + i)
       .map((d) => `<span class="${days.includes(d) ? 'done' : ''}${d === day ? ' today' : ''}"></span>`).join('');
@@ -211,17 +282,19 @@
       ${message ? `<p class="flash" role="status">${message}</p>` : ''}
       <div class="today">
         <p class="label">Today</p>
-        <p class="big"><b>${key()} major</b> · ${levelText()}</p>
+        <p class="big"><b>${key()} major</b> · ${levelText()} · quiz on pattern ${Practice.patternOfDay(day)}</p>
         <p>${Practice.limitOfDay(day)}</p>
       </div>
       <div class="row">
         <button type="button" class="btn primary" data-act="start20">Start: 20 minutes</button>
         <button type="button" class="btn" data-act="start5">Start: 5 minutes</button>
+        <button type="button" class="btn" data-act="start3">Degree quiz only: 3 minutes</button>
       </div>
       <div>
         <p class="label">Last 14 days · streak ${run} ${run === 1 ? 'day' : 'days'}</p>
         <div class="dots" aria-hidden="true">${dots}</div>
-      </div>`;
+      </div>
+      ${scores.length ? `<div><p class="label">Degree quiz · correct at the first attempt, newest last</p><p class="big">${scores.join(' · ')}</p></div>` : ''}`;
   };
 
   const render = (message) => (session ? renderRun() : renderIdle(message));
@@ -229,6 +302,24 @@
   const actions = {
     start20: () => begin(20),
     start5: () => begin(5),
+    start3: () => begin(3),
+    dot: (el) => {
+      const quiz = session.quiz, i = Number(el.dataset.i);
+      if (quiz.done) return;
+      if (!quiz.q.targets.includes(i)) { quiz.wrong.push(i); quiz.missed = true; }
+      else {
+        quiz.found.push(i);
+        if (quiz.found.length === quiz.q.targets.length) settle(quiz);
+      }
+      render();
+    },
+    degree: (el) => {
+      const quiz = session.quiz, d = Number(el.dataset.value);
+      if (quiz.done) return;
+      if (d === quiz.q.degree) settle(quiz);
+      else { quiz.wrong.push(-d); quiz.missed = true; }     // a negative number marks a wrong answer button
+      render();
+    },
     answer: () => { $('answer').hidden = false; },
     metro: () => { if (metro.timer) metroStop(); else metroStart(); render(); },
     slower: () => { store.level.bpm = Math.max(40, store.level.bpm - 4); save(); render(); },
@@ -255,6 +346,10 @@
   $('app').addEventListener('click', (event) => {
     const el = event.target.closest('[data-act]');
     if (el) actions[el.dataset.act](el);
+  });
+  $('app').addEventListener('keydown', (event) => {
+    const el = event.target.closest('g[data-act]');
+    if (el && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); actions[el.dataset.act](el); }
   });
   $('app').addEventListener('input', (event) => {
     const field = event.target.dataset.store;

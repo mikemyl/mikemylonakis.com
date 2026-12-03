@@ -72,8 +72,25 @@ test('tempo ladder', () => {
   assert.deepEqual(P.nextLevel({ sub: 2, bpm: 100 }, true), { sub: 2, bpm: 104 });
 });
 
+test('the quiz pattern changes each day and covers the 7 patterns', () => {
+  const patterns = Array.from({ length: 7 }, (_, i) => P.patternOfDay(200 + i));
+  assert.deepEqual([...patterns].sort(), [1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('quiz questions: find, then name, with no repeat of the subject', () => {
+  // Position pattern 1 has 16 notes: degrees 1 to 7, 1 to 7, 1, 2.
+  const notes = [1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7, 1, 2].map((degree) => ({ degree }));
+  const first = P.quizQuestion(notes, {}, () => 0);
+  assert.deepEqual(first, { mode: 'find', degree: 1, targets: [0, 7, 14] });
+  const second = P.quizQuestion(notes, { mode: 'find', find: 1 }, () => 5);
+  assert.deepEqual(second, { mode: 'name', degree: 6, index: 5, targets: [5] });
+  assert.equal(P.quizQuestion(notes, { mode: 'name', find: 1, name: 5 }, () => 0).degree, 2);
+  assert.equal(P.quizQuestion(notes, { mode: 'find', find: 1, name: 15 }, () => 15).index, 0);
+  assert.deepEqual(P.quizQuestion(notes, { mode: 'name' }, () => 2).targets, [2, 9]);
+});
+
 test('the blocks of a plan fill the session', () => {
-  for (const minutes of [5, 20]) {
+  for (const minutes of [3, 5, 20]) {
     assert.equal(P.plan(minutes).reduce((sum, block) => sum + block.minutes, 0), minutes);
   }
 });
